@@ -1,6 +1,12 @@
 #pragma once
+
 #include "geometry.hpp"
 #include "queries.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <iterator>
+#include <optional>
 #include <print>
 #include <random>
 #include <ranges>
@@ -34,7 +40,7 @@ public:
             return Rectangle{center, size, size * 0.8};
         }
         case 3: {
-            int sides = sides_dist(gen);
+            std::size_t sides = sides_dist(gen);
             return RegularPolygon{center, size, sides};
         }
         case 4: {
@@ -59,31 +65,37 @@ private:
     std::mt19937 gen;
     std::uniform_real_distribution<double> coord_dist;
     std::uniform_real_distribution<double> size_dist;
-    std::uniform_int_distribution<int> sides_dist;
-    std::uniform_int_distribution<int> type_dist;
+    std::uniform_int_distribution<std::size_t> sides_dist;
+    std::uniform_int_distribution<std::size_t> type_dist;
 };
 
-std::vector<std::pair<Shape, Shape>> FindAllCollisions(ReplaceMe shapes) {
+inline std::vector<std::pair<Shape, Shape>> FindAllCollisions(const Shapes &shapes) {
     std::vector<std::pair<Shape, Shape>> collisions;
+    collisions.reserve(shapes.size() * shapes.size() / 2);
 
-    /*
-     * Используйте библиотеку ranges, чтобы найти все коллизии между фигурами методом BoundingBoxesOverlap
-     *
-     * Также используйте наиболее эффективный метод добавления объектов в collisions
-     */
+    for (auto it1 = shapes.begin(); it1 != shapes.end(); ++it1) {
+        for (auto it2 = std::next(it1); it2 != shapes.end(); ++it2) {
+            if (queries::BoundingBoxesOverlap(*it1, *it2)) {
+                collisions.emplace_back(*it2, *it2);
+            }
+        }
+    }
+
+    collisions.shrink_to_fit();
 
     return collisions;
 }
 
-std::optional<size_t> FindHighestShape(ReplaceMe shapes) {
+inline std::optional<size_t> FindHighestShape(const Shapes &shapes) {
+    static constexpr auto comparator = [](const Shape &lhs, const Shape &rhs) {
+        return queries::GetHeight(lhs) < queries::GetHeight(rhs);
+    };
 
-    /*
-     * Используйте библиотеку ranges, чтобы найти самую высокую фигуру
-     *
-     * Важно: использование ручной итерации по фигурам не разрешается
-     */
+    if (shapes.empty()) {
+        return std::nullopt;
+    }
 
-    return std::nullopt;
+    return std::ranges::distance(shapes.begin(), std::ranges::max_element(shapes.begin(), shapes.end(), comparator));
 }
 
 }  // namespace geometry::utils
